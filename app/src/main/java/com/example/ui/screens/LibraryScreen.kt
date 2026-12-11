@@ -39,7 +39,6 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.MenuBook
 import androidx.compose.material.icons.rounded.Add
-import androidx.compose.material.icons.rounded.AutoAwesome
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.Favorite
 import androidx.compose.material.icons.rounded.Headphones
@@ -81,13 +80,19 @@ import com.example.R
 import com.example.data.NovelRepository
 import com.example.data.local.CoverKeys
 import com.example.data.local.NovelWithChapters
+import com.example.ui.components.AllNovelsSectionSkeleton
+import com.example.ui.components.BookshelfSwimlaneSkeleton
+import com.example.ui.components.ContinueReadingSkeleton
+import com.example.ui.components.LibraryFilterChipsSkeleton
+import com.example.ui.components.LibraryHeaderSkeleton
 import com.example.ui.components.LibraryParallaxBackdrop
 import com.example.ui.components.LibraryScrollStoryOverlay
-import com.example.ui.components.LibrarySkeletonFeed
-import com.example.ui.components.StaggeredEntrance
+import com.example.ui.components.LibrarySearchSkeleton
+import com.example.ui.components.ProgressiveSkeletonSlot
 import com.example.ui.components.elasticClickable
 import com.example.ui.components.elasticScale
 import com.example.ui.components.rememberLibraryScrollMotionState
+import com.example.ui.components.rememberShimmerPhase
 import com.example.ui.theme.AstralMist
 import com.example.ui.theme.DeepMysticalBlue
 import com.example.ui.theme.ElectricCyan
@@ -105,6 +110,7 @@ import com.example.ui.theme.TrueBlack
 import com.example.ui.theme.WarmAmber
 import com.example.ui.viewmodel.LibraryUiState
 import com.example.ui.viewmodel.LibraryViewModel
+import com.example.ui.viewmodel.isProgressiveSlotRevealed
 import kotlin.math.roundToInt
 
 /**
@@ -115,20 +121,22 @@ fun LibraryScreen(
     viewModel: LibraryViewModel,
     onOpenForReading: (Long) -> Unit,
     onOpenForListening: (Long) -> Unit,
-    onReplayIntro: () -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    shimmerPhaseProvider: (() -> Float)? = null
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     var showAddSheet by remember { mutableStateOf(false) }
+    val fallbackShimmer = if (shimmerPhaseProvider == null) rememberShimmerPhase() else null
+    val resolvedShimmerProvider = shimmerPhaseProvider ?: { fallbackShimmer!!.value }
 
     LibraryDiscoveryContent(
         uiState = uiState,
+        shimmerPhaseProvider = resolvedShimmerProvider,
         onSearchQueryChange = viewModel::onSearchQueryChanged,
         onGenreSelected = viewModel::onGenreSelected,
         onOpenForReading = onOpenForReading,
         onOpenForListening = onOpenForListening,
         onOpenAddNovel = { showAddSheet = true },
-        onReplayIntro = onReplayIntro,
         modifier = modifier
     )
 
@@ -157,17 +165,45 @@ fun LibraryScreen(
 @Composable
 private fun LibraryDiscoveryContent(
     uiState: LibraryUiState,
+    shimmerPhaseProvider: () -> Float,
     onSearchQueryChange: (String) -> Unit,
     onGenreSelected: (String?) -> Unit,
     onOpenForReading: (Long) -> Unit,
     onOpenForListening: (Long) -> Unit,
     onOpenAddNovel: () -> Unit,
-    onReplayIntro: () -> Unit,
     modifier: Modifier = Modifier
 ) {
     val listState = rememberLazyListState()
     val scrollMotion = rememberLibraryScrollMotionState(listState)
     val contentPadding = PaddingValues(top = 14.dp, bottom = 132.dp)
+    val ready = uiState as? LibraryUiState.Ready
+    val revealedCount = uiState.revealedSlotCount
+    val isDataReady = ready != null
+
+    val selectToRead: (Long) -> Unit = { id ->
+        scrollMotion.resetAfterSelection()
+        onOpenForReading(id)
+    }
+    val selectToListen: (Long) -> Unit = { id ->
+        scrollMotion.resetAfterSelection()
+        onOpenForListening(id)
+    }
+
+    val showContinueShelf = ready == null ||
+        (ready.continueReading != null && ready.searchQuery.isBlank() && ready.selectedGenre == null)
+    val showFavoritesRow = ready?.favoritesRow?.isNotEmpty() == true
+    val isEmptySearch = ready != null && ready.filteredNovels.isEmpty()
+
+    // Contiguous visual slot indices so absent optional rows never consume an idle 3-second beat
+    var slotCursor = 0
+    val headerSlot = slotCursor++
+    val searchSlot = slotCursor++
+    val chipsSlot = slotCursor++
+    val continueSlot = if (showContinueShelf) slotCursor++ else -1
+    val featuredSlot = slotCursor++
+    val audioSlot = slotCursor++
+    val favoritesSlot = if (showFavoritesRow) slotCursor++ else -1
+    val allNovelsSlot = slotCursor
 
     Box(
         modifier = modifier
@@ -186,151 +222,208 @@ private fun LibraryDiscoveryContent(
                 .windowInsetsPadding(WindowInsets.navigationBars),
             contentAlignment = Alignment.TopCenter
         ) {
-            AnimatedContent(
-                targetState = uiState is LibraryUiState.Ready,
-                transitionSpec = { fadeIn(tween(380)) togetherWith fadeOut(tween(240)) },
-                label = "library_skeleton_transition",
+            LazyColumn(
+                state = listState,
+                userScrollEnabled = !uiState.isInitialSkeletonHold,
                 modifier = Modifier
                     .fillMaxSize()
                     .widthIn(max = 860.dp)
-            ) { isReady ->
-                if (!isReady) {
-                    LibrarySkeletonFeed(contentPadding = contentPadding)
+                    .testTag(if (uiState.isInitialSkeletonHold) "library_skeleton_hold" else "library_feed_list"),
+                contentPadding = contentPadding,
+                verticalArrangement = Arrangement.spacedBy(22.dp)
+            ) {
+                item(key = "header") {
+                    ProgressiveSkeletonSlot(
+                        isRevealed = isProgressiveSlotRevealed(isDataReady, revealedCount, headerSlot),
+                        label = "slot_header",
+                        skeleton = {
+                            LibraryHeaderSkeleton(
+                                phaseProvider = shimmerPhaseProvider,
+                                modifier = Modifier.padding(horizontal = 20.dp)
+                            )
+                        },
+                        content = {
+                            LibraryHeader(
+                                onAddNovel = onOpenAddNovel,
+                                modifier = Modifier.padding(horizontal = 20.dp)
+                            )
+                        }
+                    )
+                }
+
+                item(key = "search") {
+                    ProgressiveSkeletonSlot(
+                        isRevealed = isProgressiveSlotRevealed(isDataReady, revealedCount, searchSlot),
+                        label = "slot_search",
+                        skeleton = {
+                            LibrarySearchSkeleton(
+                                phaseProvider = shimmerPhaseProvider,
+                                modifier = Modifier.padding(horizontal = 20.dp)
+                            )
+                        },
+                        content = {
+                            LibrarySearchField(
+                                query = ready?.searchQuery.orEmpty(),
+                                onQueryChange = onSearchQueryChange,
+                                modifier = Modifier.padding(horizontal = 20.dp)
+                            )
+                        }
+                    )
+                }
+
+                item(key = "filter_chips") {
+                    ProgressiveSkeletonSlot(
+                        isRevealed = isProgressiveSlotRevealed(isDataReady, revealedCount, chipsSlot),
+                        label = "slot_chips",
+                        skeleton = {
+                            LibraryFilterChipsSkeleton(phaseProvider = shimmerPhaseProvider)
+                        },
+                        content = {
+                            GenreFilterChipRow(
+                                genres = ready?.genres.orEmpty(),
+                                selectedGenre = ready?.selectedGenre,
+                                onSelectGenre = onGenreSelected
+                            )
+                        }
+                    )
+                }
+
+                if (showContinueShelf) {
+                    item(key = "continue_reading") {
+                        ProgressiveSkeletonSlot(
+                            isRevealed = isProgressiveSlotRevealed(isDataReady, revealedCount, continueSlot) &&
+                                ready?.continueReading != null,
+                            label = "slot_continue",
+                            skeleton = {
+                                ContinueReadingSkeleton(
+                                    phaseProvider = shimmerPhaseProvider,
+                                    modifier = Modifier.padding(horizontal = 20.dp)
+                                )
+                            },
+                            content = {
+                                val continueItem = ready?.continueReading ?: return@ProgressiveSkeletonSlot
+                                ContinueReadingShelf(
+                                    item = continueItem,
+                                    onRead = { selectToRead(continueItem.novel.id) },
+                                    onListen = { selectToListen(continueItem.novel.id) },
+                                    modifier = Modifier.padding(horizontal = 20.dp)
+                                )
+                            }
+                        )
+                    }
+                }
+
+                if (isEmptySearch) {
+                    item(key = "empty_search") {
+                        Surface(
+                            color = GlassSurface,
+                            shape = RoundedCornerShape(22.dp),
+                            border = BorderStroke(1.dp, GlassBarRimTop),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 20.dp)
+                        ) {
+                            Text(
+                                text = stringResource(R.string.library_empty_search),
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = TextSecondary,
+                                modifier = Modifier.padding(24.dp)
+                            )
+                        }
+                    }
                 } else {
-                    val ready = uiState as LibraryUiState.Ready
-                    val selectToRead: (Long) -> Unit = { id ->
-                        scrollMotion.resetAfterSelection()
-                        onOpenForReading(id)
+                    item(key = "swimlane_featured") {
+                        ProgressiveSkeletonSlot(
+                            isRevealed = isProgressiveSlotRevealed(isDataReady, revealedCount, featuredSlot),
+                            label = "slot_featured",
+                            skeleton = {
+                                BookshelfSwimlaneSkeleton(
+                                    phaseProvider = shimmerPhaseProvider,
+                                    slotTag = "skeleton_slot_featured"
+                                )
+                            },
+                            content = {
+                                BookshelfSwimlane(
+                                    title = stringResource(R.string.library_row_featured),
+                                    items = ready?.featuredRow.orEmpty(),
+                                    onClickNovel = selectToRead
+                                )
+                            }
+                        )
                     }
-                    val selectToListen: (Long) -> Unit = { id ->
-                        scrollMotion.resetAfterSelection()
-                        onOpenForListening(id)
+
+                    item(key = "swimlane_audio") {
+                        ProgressiveSkeletonSlot(
+                            isRevealed = isProgressiveSlotRevealed(isDataReady, revealedCount, audioSlot),
+                            label = "slot_audio",
+                            skeleton = {
+                                BookshelfSwimlaneSkeleton(
+                                    phaseProvider = shimmerPhaseProvider,
+                                    slotTag = "skeleton_slot_audio"
+                                )
+                            },
+                            content = {
+                                BookshelfSwimlane(
+                                    title = stringResource(R.string.library_row_audio),
+                                    items = ready?.lateNightAudioRow.orEmpty(),
+                                    showAudioBadge = true,
+                                    onClickNovel = selectToListen
+                                )
+                            }
+                        )
                     }
 
-                    LazyColumn(
-                        state = listState,
-                        modifier = Modifier
-                            .fillMaxSize()
-                            .testTag("library_feed_list"),
-                        contentPadding = contentPadding,
-                        verticalArrangement = Arrangement.spacedBy(22.dp)
-                    ) {
-                        item(key = "header") {
-                            StaggeredEntrance(index = 0) {
-                                LibraryHeader(
-                                    onAddNovel = onOpenAddNovel,
-                                    onReplayIntro = onReplayIntro,
-                                    modifier = Modifier.padding(horizontal = 20.dp)
-                                )
-                            }
-                        }
-
-                        item(key = "search") {
-                            StaggeredEntrance(index = 1) {
-                                LibrarySearchField(
-                                    query = ready.searchQuery,
-                                    onQueryChange = onSearchQueryChange,
-                                    modifier = Modifier.padding(horizontal = 20.dp)
-                                )
-                            }
-                        }
-
-                        item(key = "filter_chips") {
-                            StaggeredEntrance(index = 2) {
-                                GenreFilterChipRow(
-                                    genres = ready.genres,
-                                    selectedGenre = ready.selectedGenre,
-                                    onSelectGenre = onGenreSelected
-                                )
-                            }
-                        }
-
-                        if (ready.continueReading != null && ready.searchQuery.isBlank() && ready.selectedGenre == null) {
-                            item(key = "continue_reading") {
-                                StaggeredEntrance(index = 3) {
-                                    ContinueReadingShelf(
-                                        item = ready.continueReading,
-                                        onRead = { selectToRead(ready.continueReading.novel.id) },
-                                        onListen = { selectToListen(ready.continueReading.novel.id) },
-                                        modifier = Modifier.padding(horizontal = 20.dp)
+                    if (showFavoritesRow) {
+                        item(key = "swimlane_favorites") {
+                            ProgressiveSkeletonSlot(
+                                isRevealed = isProgressiveSlotRevealed(isDataReady, revealedCount, favoritesSlot),
+                                label = "slot_favorites",
+                                skeleton = {
+                                    BookshelfSwimlaneSkeleton(
+                                        phaseProvider = shimmerPhaseProvider,
+                                        slotTag = "skeleton_slot_favorites"
                                     )
-                                }
-                            }
-                        }
-
-                        if (ready.filteredNovels.isEmpty()) {
-                            item(key = "empty_search") {
-                                Surface(
-                                    color = GlassSurface,
-                                    shape = RoundedCornerShape(22.dp),
-                                    border = BorderStroke(1.dp, GlassBarRimTop),
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .padding(horizontal = 20.dp)
-                                ) {
-                                    Text(
-                                        text = stringResource(R.string.library_empty_search),
-                                        style = MaterialTheme.typography.bodyMedium,
-                                        color = TextSecondary,
-                                        modifier = Modifier.padding(24.dp)
-                                    )
-                                }
-                            }
-                        } else {
-                            item(key = "swimlane_featured") {
-                                StaggeredEntrance(index = 4) {
+                                },
+                                content = {
                                     BookshelfSwimlane(
-                                        title = stringResource(R.string.library_row_featured),
-                                        items = ready.featuredRow,
+                                        title = stringResource(R.string.library_row_favorites),
+                                        items = ready?.favoritesRow.orEmpty(),
                                         onClickNovel = selectToRead
                                     )
                                 }
-                            }
+                            )
+                        }
+                    }
 
-                            item(key = "swimlane_audio") {
-                                StaggeredEntrance(index = 5) {
-                                    BookshelfSwimlane(
-                                        title = stringResource(R.string.library_row_audio),
-                                        items = ready.lateNightAudioRow,
-                                        showAudioBadge = true,
-                                        onClickNovel = selectToListen
+                    item(key = "all_novels_section") {
+                        ProgressiveSkeletonSlot(
+                            isRevealed = isProgressiveSlotRevealed(isDataReady, revealedCount, allNovelsSlot),
+                            label = "slot_all_novels",
+                            skeleton = {
+                                AllNovelsSectionSkeleton(phaseProvider = shimmerPhaseProvider)
+                            },
+                            content = {
+                                Column(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    verticalArrangement = Arrangement.spacedBy(12.dp)
+                                ) {
+                                    Text(
+                                        text = stringResource(R.string.library_all_novels),
+                                        style = MaterialTheme.typography.titleLarge,
+                                        color = TextPrimary,
+                                        modifier = Modifier.padding(horizontal = 20.dp)
                                     )
-                                }
-                            }
-
-                            if (ready.favoritesRow.isNotEmpty()) {
-                                item(key = "swimlane_favorites") {
-                                    StaggeredEntrance(index = 6) {
-                                        BookshelfSwimlane(
-                                            title = stringResource(R.string.library_row_favorites),
-                                            items = ready.favoritesRow,
-                                            onClickNovel = selectToRead
+                                    ready?.filteredNovels.orEmpty().forEach { item ->
+                                        CompactShelfListItem(
+                                            item = item,
+                                            onRead = { selectToRead(item.novel.id) },
+                                            onListen = { selectToListen(item.novel.id) },
+                                            modifier = Modifier.padding(horizontal = 20.dp)
                                         )
                                     }
                                 }
                             }
-
-                            item(key = "all_novels_header") {
-                                Text(
-                                    text = stringResource(R.string.library_all_novels),
-                                    style = MaterialTheme.typography.titleLarge,
-                                    color = TextPrimary,
-                                    modifier = Modifier.padding(horizontal = 20.dp)
-                                )
-                            }
-
-                            items(
-                                items = ready.filteredNovels,
-                                key = { "row_${it.novel.id}" }
-                            ) { item ->
-                                CompactShelfListItem(
-                                    item = item,
-                                    onRead = { selectToRead(item.novel.id) },
-                                    onListen = { selectToListen(item.novel.id) },
-                                    modifier = Modifier.padding(horizontal = 20.dp)
-                                )
-                            }
-                        }
+                        )
                     }
                 }
             }
@@ -349,7 +442,6 @@ private fun LibraryDiscoveryContent(
 @Composable
 private fun LibraryHeader(
     onAddNovel: () -> Unit,
-    onReplayIntro: () -> Unit,
     modifier: Modifier = Modifier
 ) {
     Row(
@@ -369,43 +461,23 @@ private fun LibraryHeader(
                 color = AstralMist.copy(alpha = 0.85f)
             )
         }
-        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            val replayInteraction = remember { MutableInteractionSource() }
-            IconButton(
-                onClick = onReplayIntro,
-                interactionSource = replayInteraction,
-                modifier = Modifier
-                    .size(48.dp)
-                    .elasticScale(replayInteraction)
-                    .clip(CircleShape)
-                    .background(GlassSurface)
-                    .border(1.dp, ElectricCyan.copy(alpha = 0.28f), CircleShape)
-                    .testTag("library_replay_portal_button")
-            ) {
-                Icon(
-                    imageVector = Icons.Rounded.AutoAwesome,
-                    contentDescription = stringResource(R.string.cd_replay_intro),
-                    tint = ElectricCyan
-                )
-            }
-            val addInteraction = remember { MutableInteractionSource() }
-            IconButton(
-                onClick = onAddNovel,
-                interactionSource = addInteraction,
-                modifier = Modifier
-                    .size(48.dp)
-                    .elasticScale(addInteraction)
-                    .clip(CircleShape)
-                    .background(DeepMysticalBlue)
-                    .border(1.dp, ElectricCyan.copy(alpha = 0.55f), CircleShape)
-                    .testTag("add_novel_button")
-            ) {
-                Icon(
-                    imageVector = Icons.Rounded.Add,
-                    contentDescription = stringResource(R.string.cd_add_novel),
-                    tint = PureWhite
-                )
-            }
+        val addInteraction = remember { MutableInteractionSource() }
+        IconButton(
+            onClick = onAddNovel,
+            interactionSource = addInteraction,
+            modifier = Modifier
+                .size(48.dp)
+                .elasticScale(addInteraction)
+                .clip(CircleShape)
+                .background(DeepMysticalBlue)
+                .border(1.dp, ElectricCyan.copy(alpha = 0.55f), CircleShape)
+                .testTag("add_novel_button")
+        ) {
+            Icon(
+                imageVector = Icons.Rounded.Add,
+                contentDescription = stringResource(R.string.cd_add_novel),
+                tint = PureWhite
+            )
         }
     }
 }

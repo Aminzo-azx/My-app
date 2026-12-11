@@ -9,7 +9,11 @@ import com.example.data.local.firstWordIndexForSentence
 import com.example.data.local.parseChapterParagraphs
 import com.example.data.local.sentenceIndexForWord
 import com.example.data.local.splitSentences
+import com.example.ui.viewmodel.INITIAL_SKELETON_HOLD_MS
+import com.example.ui.viewmodel.SLOT_REVEAL_INTERVAL_MS
+import com.example.ui.viewmodel.isProgressiveSlotRevealed
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -61,5 +65,16 @@ class ExampleUnitTest {
         assertEquals(4, aggregate.totalSentences)
         assertEquals(3, aggregate.completedSentences)
         assertEquals(0.75f, aggregate.progressFraction, 0.001f)
+    }
+
+    @Test
+    fun progressiveSkeletonReveal_unlocksSlotsSequentially() {
+        assertEquals(7_000L, INITIAL_SKELETON_HOLD_MS)
+        assertEquals(3_000L, SLOT_REVEAL_INTERVAL_MS)
+        assertFalse(isProgressiveSlotRevealed(isDataReady = false, revealedSlotCount = 3, slotIndex = 0))
+        assertFalse(isProgressiveSlotRevealed(isDataReady = true, revealedSlotCount = 0, slotIndex = 0))
+        assertTrue(isProgressiveSlotRevealed(isDataReady = true, revealedSlotCount = 1, slotIndex = 0))
+        assertFalse(isProgressiveSlotRevealed(isDataReady = true, revealedSlotCount = 1, slotIndex = 1))
+        assertTrue(isProgressiveSlotRevealed(isDataReady = true, revealedSlotCount = 4, slotIndex = 3))
     }
 }

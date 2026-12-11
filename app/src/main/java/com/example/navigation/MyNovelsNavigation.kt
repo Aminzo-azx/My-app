@@ -2,6 +2,7 @@ package com.example.navigation
 
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -40,13 +41,13 @@ import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
 import com.example.R
 import com.example.ui.components.GlassmorphicTabBar
+import com.example.ui.components.GlassmorphicTabBarSkeleton
 import com.example.ui.components.MainTab
+import com.example.ui.components.rememberShimmerPhase
 import com.example.ui.screens.AddChapterBottomSheet
 import com.example.ui.screens.AudioPlayerScreen
-import com.example.ui.screens.IntroPortalScreen
 import com.example.ui.screens.LibraryScreen
 import com.example.ui.screens.ReadingScreen
-import com.example.ui.screens.ReadyThresholdScreen
 import com.example.ui.screens.TocAndBookmarksBottomSheet
 import com.example.ui.screens.TypographyBottomSheet
 import com.example.ui.theme.ElectricCyan
@@ -63,12 +64,6 @@ import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.serialization.Serializable
 
 @Serializable
-data object IntroPortalRoute
-
-@Serializable
-data object ReadyThresholdRoute
-
-@Serializable
 data object MainShellRoute
 
 @Composable
@@ -76,51 +71,15 @@ fun MyNovelsNavHost() {
     val navController = rememberNavController()
     val libraryViewModel: LibraryViewModel = viewModel()
     val readerViewModel: ReaderViewModel = viewModel()
-    val reducedMotion = LocalReducedMotion.current
-    val fadeMs = if (reducedMotion) 0 else 420
 
     NavHost(
         navController = navController,
-        startDestination = IntroPortalRoute,
-        enterTransition = { fadeIn(tween(fadeMs)) },
-        exitTransition = { fadeOut(tween((fadeMs * 0.8f).toInt())) },
-        popEnterTransition = { fadeIn(tween((fadeMs * 0.8f).toInt())) },
-        popExitTransition = { fadeOut(tween((fadeMs * 0.7f).toInt())) }
+        startDestination = MainShellRoute
     ) {
-        composable<IntroPortalRoute> {
-            IntroPortalScreen(
-                onIntroFinished = {
-                    navController.navigate(ReadyThresholdRoute) {
-                        popUpTo<IntroPortalRoute> { inclusive = true }
-                    }
-                }
-            )
-        }
-
-        composable<ReadyThresholdRoute> {
-            ReadyThresholdScreen(
-                onEnterLibrary = {
-                    navController.navigate(MainShellRoute) {
-                        popUpTo<ReadyThresholdRoute> { inclusive = true }
-                    }
-                },
-                onReplayIntro = {
-                    navController.navigate(IntroPortalRoute) {
-                        popUpTo<ReadyThresholdRoute> { inclusive = true }
-                    }
-                }
-            )
-        }
-
         composable<MainShellRoute> {
             MainShellScreen(
                 libraryViewModel = libraryViewModel,
-                readerViewModel = readerViewModel,
-                onReplayIntro = {
-                    navController.navigate(IntroPortalRoute) {
-                        popUpTo<MainShellRoute> { inclusive = true }
-                    }
-                }
+                readerViewModel = readerViewModel
             )
         }
     }
@@ -129,13 +88,14 @@ fun MyNovelsNavHost() {
 @Composable
 private fun MainShellScreen(
     libraryViewModel: LibraryViewModel,
-    readerViewModel: ReaderViewModel,
-    onReplayIntro: () -> Unit
+    readerViewModel: ReaderViewModel
 ) {
     val context = LocalContext.current
     val reducedMotion = LocalReducedMotion.current
     val libraryState by libraryViewModel.uiState.collectAsStateWithLifecycle()
     val readerState by readerViewModel.uiState.collectAsStateWithLifecycle()
+    val sharedShimmerPhase = rememberShimmerPhase()
+    val shimmerPhaseProvider = remember(sharedShimmerPhase) { { sharedShimmerPhase.value } }
 
     var activeTab by rememberSaveable { mutableStateOf(MainTab.LIBRARY) }
     var showTocSheet by remember { mutableStateOf(false) }
@@ -222,7 +182,7 @@ private fun MainShellScreen(
                             readerViewModel.setActiveNovel(novelId, markOpened = true, autoPlay = true)
                             activeTab = MainTab.LISTEN
                         },
-                        onReplayIntro = onReplayIntro
+                        shimmerPhaseProvider = shimmerPhaseProvider
                     )
                 }
 
@@ -286,11 +246,25 @@ private fun MainShellScreen(
             }
         }
 
-        GlassmorphicTabBar(
-            selectedTab = activeTab,
-            onSelectTab = { nextTab -> activeTab = nextTab },
+        val barRevealMs = if (reducedMotion) 0 else 480
+        AnimatedContent(
+            targetState = libraryState.isInitialSkeletonHold,
+            transitionSpec = {
+                fadeIn(tween(barRevealMs, easing = FastOutSlowInEasing)) togetherWith
+                    fadeOut(tween((barRevealMs * 0.6f).toInt(), easing = FastOutSlowInEasing))
+            },
+            label = "bottom_tab_bar_skeleton_swap",
             modifier = Modifier.align(Alignment.BottomCenter)
-        )
+        ) { holdingSkeleton ->
+            if (holdingSkeleton) {
+                GlassmorphicTabBarSkeleton(phaseProvider = shimmerPhaseProvider)
+            } else {
+                GlassmorphicTabBar(
+                    selectedTab = activeTab,
+                    onSelectTab = { nextTab -> activeTab = nextTab }
+                )
+            }
+        }
     }
 
     val readyState = readerState as? ReaderUiState.Ready
