@@ -1,0 +1,6 @@
+{
+  "name": "My novels",
+  "description": "An offline cinematic dark-mode novel reader and audiobook experience with a deep-blue dimensional entry animation.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

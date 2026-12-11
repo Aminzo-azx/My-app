@@ -1,0 +1,106 @@
+<resources>
+    <string name="app_name">My novels</string>
+    <string name="intro_dimension_subtitle">العبور نحو بُعدٍ زمنيٍّ آخر</string>
+    <string name="intro_skip_hint">اضغط للمتابعة</string>
+    <string name="ready_title">مستعدين؟</string>
+    <string name="ready_subtitle">ادخل إلى عالمٍ سينمائيٍّ من الروايات والصوتيات بدون إنترنت</string>
+    <string name="ready_cta">ادخل إلى My novels</string>
+    <string name="ready_replay_intro">إعادة شاشة الضباب</string>
+
+    <!-- Bottom Floating Glassmorphic Tab Bar -->
+    <string name="tab_library">مكتبة</string>
+    <string name="tab_listen">استماع</string>
+    <string name="tab_read">وضع قراءة</string>
+
+    <!-- Library Discovery Feed -->
+    <string name="library_title">My novels</string>
+    <string name="library_subtitle">مكتبتك السينمائية بدون إنترنت</string>
+    <string name="library_search_hint">ابحث عن كتاب أو قصة أو مؤلف…</string>
+    <string name="library_filter_all">الكل</string>
+    <string name="library_continue_reading">استكمال القراءة</string>
+    <string name="library_resume_word">كلمة %1$d • فصل %2$d</string>
+    <string name="library_row_featured">مختارات سحرية</string>
+    <string name="library_row_audio">للاستماع الهادئ ليلاً</string>
+    <string name="library_row_favorites">المفضلة</string>
+    <string name="library_all_novels">جميع الكتب والقصص</string>
+    <string name="library_chapters_count">%1$d فصول</string>
+    <string name="library_progress_percent">%1$d%%</string>
+    <string name="library_empty_search">لا توجد كتب أو قصص مطابقة في مكتبتك المحلية.</string>
+    <string name="library_add_novel">إضافة قصة</string>
+    <string name="library_spider_hint">هل تقرأ هذا؟</string>
+    <string name="library_branch_hint">اصعد للأعلى ليتفتح الورد</string>
+
+    <!-- Add Novel Sheet -->
+    <string name="add_novel_sheet_title">إضافة كتاب أو قصة</string>
+    <string name="add_novel_title_label">العنوان</string>
+    <string name="add_novel_author_label">اسم الكاتب</string>
+    <string name="add_novel_genre_label">التصنيف</string>
+    <string name="add_novel_synopsis_label">نبذة قصيرة</string>
+    <string name="add_novel_chapter_title_label">عنوان الفصل الأول</string>
+    <string name="add_novel_content_label">نص القصة</string>
+    <string name="add_novel_save">حفظ في المكتبة</string>
+    <string name="add_novel_cancel">إلغاء</string>
+    <string name="add_novel_validation_error">يرجى إدخال العنوان ونص القصة.</string>
+
+    <!-- Audio Player Screen -->
+    <string name="audio_now_playing">يُشغَّل الآن</string>
+    <string name="audio_ends_at">ينتهي الساعة %1$s</string>
+    <string name="audio_favorite_added">تمت الإضافة إلى المفضلة</string>
+    <string name="audio_favorite_removed">تمت الإزالة من المفضلة</string>
+    <string name="audio_idle_wave_hint">وضع الموجة الهادئة</string>
+
+    <!-- Reader Modes & Ambient -->
+    <string name="reader_mode_listen">استماع</string>
+    <string name="reader_mode_sync">تزامن</string>
+    <string name="reader_mode_read">قراءة</string>
+    <string name="reader_chapter_label">الفصل %1$d</string>
+    <string name="reader_words_progress">الكلمة %1$d من %2$d</string>
+    <string name="reader_pages_left">متبقي %1$d فقرات</string>
+    <string name="reader_min_left">متبقي %1$d د</string>
+    <string name="reader_narrator_badge">الراوي الصوتي</string>
+    <string name="reader_sleep_timer_off">مؤقت</string>
+    <string name="reader_sleep_timer_active">%1$dد</string>
+    <string name="reader_speed_format">%1$.2gx</string>
+    <string name="reader_tts_unavailable">محرك النطق الصوتي غير متاح لهذه اللغة على الجهاز.</string>
+    <string name="reader_save_progress_here">حفظ تقدمي هنا</string>
+    <string name="reader_progress_saved_at">تم الحفظ عند «%1$s»</string>
+    <string name="reader_tap_word_tip">اضغط على أي كلمة لحفظ موضع قراءتك بدقة</string>
+    <string name="reader_resume_anchor">استئناف: «%1$s»</string>
+    <string name="reader_ambient_flame">نار زرقاء</string>
+    <string name="reader_ambient_rain">مطر</string>
+    <string name="reader_ambient_off">هادئ</string>
+    <string name="reader_toc_title">الفصول والإشارات المرجعية</string>
+    <string name="reader_tab_chapters">الفصول</string>
+    <string name="reader_tab_bookmarks">الإشارات</string>
+    <string name="reader_no_bookmarks">اضغط على أي كلمة أثناء القراءة لاختيار «حفظ تقدمي هنا».</string>
+    <string name="reader_font_settings_title">أجواء القراءة</string>
+    <string name="reader_font_size_label">حجم الخط</string>
+    <string name="reader_line_spacing_label">تباعد الأسطر</string>
+    <string name="reader_highlight_color_label">لون التمييز</string>
+    <string name="reader_highlight_amber">كهرماني دافئ</string>
+    <string name="reader_highlight_sapphire">أزرق سحري</string>
+    <string name="reader_highlight_emerald">زمردي متوهج</string>
+    <string name="reader_bookmark_added">تم حفظ الإشارة المرجعية</string>
+    <string name="reader_bookmark_removed">تمت إزالة الإشارة المرجعية</string>
+    <string name="reader_add_chapter">إضافة فصل</string>
+    <string name="reader_delete_novel">حذف القصة</string>
+
+    <!-- Content Descriptions -->
+    <string name="cd_back">رجوع</string>
+    <string name="cd_more_options">خيارات إضافية</string>
+    <string name="cd_play_pause">تشغيل أو إيقاف الصوت</string>
+    <string name="cd_rewind_15">رجوع 15 ثانية</string>
+    <string name="cd_forward_15">تقديم 15 ثانية</string>
+    <string name="cd_typography">إعدادات الخط</string>
+    <string name="cd_bookmark">تبديل الإشارة المرجعية</string>
+    <string name="cd_toc">قائمة الفصول</string>
+    <string name="cd_sleep_timer">مؤقت النوم</string>
+    <string name="cd_favorite">تفضيل القصة</string>
+    <string name="cd_ambient_sound">تشغيل أو كتم الصوت المحيط</string>
+    <string name="cd_novel_cover">غلاف الكتاب</string>
+    <string name="cd_replay_intro">إعادة تشغيل شاشة البداية الضبابية</string>
+    <string name="cd_add_novel">إضافة كتاب أو قصة جديدة</string>
+    <string name="cd_clear_search">مسح البحث</string>
+    <string name="cd_delete_bookmark">حذف الإشارة المرجعية</string>
+    <string name="cd_dismiss_popover">إغلاق نافذة التحديد</string>
+</resources>
